@@ -79,14 +79,14 @@ function parkBox(r) {
 }
 const shareText = r => D.edition === 'personal' || !['open', 'partial'].includes(r.status) ? '' : openText(r.counts) || '開放コース数は不明';
 function renderList() {
-  const q = $('#q').value.trim().toLowerCase(), reg = $('#region').value, sort = sortBy, only = $('#only').checked;
+  const q = $('#q').value.trim().toLowerCase(), reg = $('#region').value, sort = sortBy, only = $('#only').checked && !q; // 名前で探しているときは、滑れない所も出す
   let rows = D.resorts.filter(r => (!reg || (ZONES[reg] ? ZONES[reg].includes(r.pref) : regionOf(r.pref) === reg)) && (!q || (r.name + r.pref).toLowerCase().includes(q)) && (!$('#fav').checked || favs.has(r.id)) && (!$('#park').checked || parkOn(r)))
     .map(r => ({ r, a: availability(r, date, D.today), p: guess(date, r) }));
   const maybe = rows.filter(x => x.a.due).length, shut = rows.filter(x => !x.a.ok && !x.a.due && x.r.status !== 'unknown').length, unk = rows.filter(x => x.r.status === 'unknown').length, all = rows.length;
   if (only) rows = rows.filter(x => x.a.ok);
   const rank = x => x.a.ok ? 0 : x.a.ok === null ? 1 : 2, snow = x => x.r.depth ?? -1, fresh = x => Math.max(0, x.r.history[0]?.diff ?? 0);
   rows.sort((a, b) => rank(a) - rank(b) || (sort === 'quiet' ? (a.p?.x ?? 9) - (b.p?.x ?? 9) || snow(b) - snow(a) : sort === 'snow' ? snow(b) - snow(a) : fresh(b) - fresh(a) || snow(b) - snow(a)));
-  $('#count').textContent = `${rows.length}か所` + (rows.length < all ? `（${all}か所中）` : '') + (only && maybe ? `。ほかに${maybe}か所が、この日までに開く予定` : '') + (only && (shut || unk) && D.edition !== 'personal' ? `。${[shut && `オープン前や休業中の${shut}か所`, unk && `営業しているか分からない${unk}か所`].filter(Boolean).join('と、')}は、「滑れる所だけ」を外すと出ます` : '') + ($('#park').checked ? `。パークの状況が分かるのは、全国で${D.resorts.filter(r => r.park).length}か所だけです` : '');
+  $('#count').textContent = `${rows.length}か所` + (rows.length < all ? `（${all}か所中）` : '') + (only && maybe ? `。ほかに${maybe}か所が、この日までに開く予定` : '') + (only && (shut || unk) && D.edition !== 'personal' ? `。${[shut && `オープン前や休業中の${shut}か所`, unk && `営業しているか分からない${unk}か所`].filter(Boolean).join('と、')}は、「滑れる所だけ」を外すと出ます` : '') + (q && $('#only').checked ? '。名前や県で探している間は、滑れない所や分からない所も出します' : '') + ($('#park').checked ? `。パークの状況が分かるのは、全国で${D.resorts.filter(r => r.park).length}か所だけです` : '');
   for (const b of $('#sort').children) b.setAttribute('aria-pressed', b.dataset.s === sort);
   const no = x => x.a.ok === false || !x.p, key = x => no(x) ? 'no' : x.a.ok === null ? 'na' : x.p.level.n, size = {}; rows.forEach(x => size[key(x)] = (size[key(x)] ?? 0) + 1);
   let was = null;
