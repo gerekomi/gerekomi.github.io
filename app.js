@@ -82,11 +82,11 @@ function renderList() {
   const q = $('#q').value.trim().toLowerCase(), reg = $('#region').value, sort = sortBy, only = $('#only').checked;
   let rows = D.resorts.filter(r => (!reg || (ZONES[reg] ? ZONES[reg].includes(r.pref) : regionOf(r.pref) === reg)) && (!q || (r.name + r.pref).toLowerCase().includes(q)) && (!$('#fav').checked || favs.has(r.id)) && (!$('#park').checked || parkOn(r)))
     .map(r => ({ r, a: availability(r, date, D.today), p: guess(date, r) }));
-  const maybe = rows.filter(x => x.a.due).length, unk = rows.filter(x => x.r.status === 'unknown').length, all = rows.length;
+  const maybe = rows.filter(x => x.a.due).length, shut = rows.filter(x => !x.a.ok && !x.a.due && x.r.status !== 'unknown').length, unk = rows.filter(x => x.r.status === 'unknown').length, all = rows.length;
   if (only) rows = rows.filter(x => x.a.ok);
   const rank = x => x.a.ok ? 0 : x.a.ok === null ? 1 : 2, snow = x => x.r.depth ?? -1, fresh = x => Math.max(0, x.r.history[0]?.diff ?? 0);
   rows.sort((a, b) => rank(a) - rank(b) || (sort === 'quiet' ? (a.p?.x ?? 9) - (b.p?.x ?? 9) || snow(b) - snow(a) : sort === 'snow' ? snow(b) - snow(a) : fresh(b) - fresh(a) || snow(b) - snow(a)));
-  $('#count').textContent = `${rows.length}か所` + (rows.length < all ? `（${all}か所中）` : '') + (only && maybe ? `。ほかに${maybe}か所が、この日までに開く予定` : '') + (only && unk && D.edition !== 'personal' ? `。${unk}か所は営業しているか${STATIC ? 'ここでは分からず' : '読み取れず'}、のせていません` : '') + ($('#park').checked ? `。パークの状況が分かるのは、全国で${D.resorts.filter(r => r.park).length}か所だけです` : '');
+  $('#count').textContent = `${rows.length}か所` + (rows.length < all ? `（${all}か所中）` : '') + (only && maybe ? `。ほかに${maybe}か所が、この日までに開く予定` : '') + (only && shut ? `。オープン前や休業中の${shut}か所は、「滑れる所だけ」を外すと出ます` : '') + (only && unk && D.edition !== 'personal' ? `。${unk}か所は営業しているか${STATIC ? 'ここでは分からず' : '読み取れず'}、のせていません` : '') + ($('#park').checked ? `。パークの状況が分かるのは、全国で${D.resorts.filter(r => r.park).length}か所だけです` : '');
   for (const b of $('#sort').children) b.setAttribute('aria-pressed', b.dataset.s === sort);
   const no = x => x.a.ok === false || !x.p, key = x => no(x) ? 'no' : x.a.ok === null ? 'na' : x.p.level.n, size = {}; rows.forEach(x => size[key(x)] = (size[key(x)] ?? 0) + 1);
   let was = null;
@@ -100,7 +100,7 @@ ${pole(r.depth, df > 0 ? `<small>前日+${df}</small>` : '')}<span class="wx">${
 <span class="x${no(x) ? '' : hot(p.level)}">${no(x) ? '<span class="un">予想なし</span>' : `${grouped && k !== 'na' ? '' : men(p.level.n) + `<span class="sr">${p.level.name} </span>`}<b>${nice(p.x)}</b>倍`}</span></button></li>`;
   }).join('') || `<li class="empty">${D.resorts.length ? `あてはまるスキー場がありません。${$('#park').checked ? 'いま開いているパークは見つかりませんでした。' : ''}${only ? '「滑れる所だけ」を外すと、オープン前の所も出ます。' : ''}` : '各スキー場の情報を集めています。1分ほどで出ます。'}</li>`;
 }
-const ZONES = { '関西': ['滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県'], '奥美濃（岐阜）': ['岐阜県'] }; // 地域より細かい絞り込み
+const ZONES = { '関西': ['滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県'], '奥美濃（岐阜）': ['岐阜県'], '長野': ['長野県'] }; // 地域より細かい絞り込み
 function courseBox(r) { // 1コースを1本の印で示す
   const c = r.counts; if (r.hold) return '<dt>コース</dt><dd>このサイトには載せていません</dd>'; if (!c) return '<dt>コース</dt><dd>何コース開いているか読み取れません<small>公式サイトで確認してください</small></dd>';
   const u = c.unit === 'リフト' ? '本' : c.unit;
