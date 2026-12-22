@@ -28,7 +28,7 @@ async function load() {
   if (STATIC) { // 書き出した日ではなく、見ている日を今日とする
     D.today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); if (date < D.today) date = null;
     D.resorts.forEach(r => { r.forecast = r.forecast.filter(f => f.date >= D.today); });
-    $('#reload').hidden = true; $('#about').hidden = false;
+    $('#reload').hidden = true; $('#about').hidden = false; if (FORM) { $('#tell').href = formUrl(); $('#tell').hidden = false; }
   }
   M = buildModel(D.holidays, D.today); shares = D.edition !== 'personal' ? {} : liveShares(D.resorts); // 公式サイト版は主要施設だけなので地域の営業割合は使わない
   $('#source').innerHTML = D.edition !== 'personal' ? '営業状況・積雪の出典: 各スキー場の公式サイト（詳細画面にリンク）。天気: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a>（CC BY 4.0、予報を日本語に置き換え）。' : '営業状況・積雪・天気の出典: <a href="https://surfsnow.jp/search/list/spl_snow.php" target="_blank" rel="noreferrer">SURF&amp;SNOW</a>（個人利用）。';
@@ -68,6 +68,9 @@ function render() {
   renderList(); if (openId) renderDetail();
 }
 // 開放割合が不明な所は混雑の補正がかからず、すいて見えやすい。そのことを必ず示す
+const FORM = document.documentElement.dataset.form; // 混み具合の記録フォーム（公開版だけ）。スキー場と今日の日付を先に入れて開く
+const formUrl = r => `${FORM}?usp=pp_url&entry.566148678=${D.today}${r ? `&entry.2089847127=${encodeURIComponent(r.name)}` : ''}`;
+const tellBox = r => !FORM || r.status === 'before' ? '' : `<a class="tell" href="${esc(formUrl(r))}" target="_blank" rel="noreferrer">ここで滑った日の混み具合を教える<small>30秒、ログイン不要。別の日の記録は日付を直してください</small></a>`;
 const parkOn = r => (r.park?.open ?? 0) + (r.park?.part ?? 0) > 0;
 function parkBox(r) {
   const p = r.park; if (r.hold) return '<dt>パーク</dt><dd>このサイトには載せていません</dd>'; if (!p) return '<dt>パーク</dt><dd>状況は分かりません<small>公式サイトで確認してください</small></dd>';
@@ -117,6 +120,7 @@ function renderDetail() {
   $('#detail').innerHTML = `<div class="dh"><button type="button" data-a="fav" aria-pressed="${favs.has(r.id)}">${favs.has(r.id) ? '★ お気に入りから外す' : 'お気に入りに入れる'}</button><button type="button" data-a="close">閉じる</button></div><div class="d"><h2 id="dname">${esc(r.name)}</h2>
 <p class="now">${esc(r.pref)}、${r.label === '-' && r.note ? '' : `${esc(r.label === '-' ? '営業状況は不明' : r.label)}。`}${r.url || STATIC ? `${r.note ? `${esc(r.note)}。` : ''}${r.updated ? `公式の更新は${esc(r.updated.slice(5).replace('-', '/'))}。` : ''}${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noreferrer">公式サイトを見る</a>` : ''}` : `営業予定 ${term(r.openDate)}〜${term(r.closeDate)}。<a href="https://surfsnow.jp/guide/htm/${r.id}we.htm" target="_blank" rel="noreferrer">詳しい積雪と天気</a>`}</p>
 ${!p ? '' : `<div class="verdict${tone(p.level.n)}"><p>${md(date)}（${wd(date)}）の予想</p><strong>${p.level.name}${men(p.level.n)}</strong><p>このスキー場の普段の日の約${nice(p.x)}倍${a.ok ? '' : `。ただし${r.hold ? '営業しているかは未確認' : esc(a.text)}`}</p></div>`}
+${tellBox(r)}
 <dl class="facts">${D.edition !== 'personal' ? courseBox(r) + parkBox(r) : ''}<dt>積雪</dt><dd>${r.hold ? 'このサイトには載せていません' : pole(r.depth)}${r.depths?.length > 1 ? `<small>${esc(r.depths.map(d => `${d.place} ${d.cm}cm`).join('、'))}</small>` : ''}</dd></dl>
 ${!p ? '' : `<h3>なぜこの予想か</h3><ul class="why"><li class="hd" aria-hidden="true"><span></span><span><span>空く</span><span>混む</span></span><span></span></li>${p.reasons.map(([t, f]) => `<li><span>${esc(t)}</span>${bar(f)}<b>×${f.toFixed(2)}</b></li>`).join('')}</ul>${shareText(r) === '開放コース数は不明' ? '<p class="note">開いているコース数が読み取れないので、予想に入っていません。コースが少ない時期は、これより混むかもしれません。</p>' : ''}`}
 ${r.hold ? '<p class="note">積雪と開いているコース数は、この予想に入っていません。</p>' : ''}
